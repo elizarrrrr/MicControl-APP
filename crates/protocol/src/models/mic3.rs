@@ -381,9 +381,8 @@ fn decode_family(previous: &DeviceStatus, f: &[u8], variant: Variant) -> Option<
                     }
                     Variant::Mini2S => {
                         // Slot +31: 0x10 record on power-on, 0x20 record
-                        // with the receiver. (Bit 0x80 is dual-file
-                        // recording on other DJI firmware; the Mini 2S has
-                        // no such feature, so it's ignored here.)
+                        // with the receiver, 0x80 record the processed
+                        // (`_edit`) file instead of the original (`_orig`).
                         let mode = if slot[31] & 0x10 != 0 {
                             "startup"
                         } else if slot[31] & 0x20 != 0 {
@@ -393,6 +392,8 @@ fn decode_family(previous: &DeviceStatus, f: &[u8], variant: Variant) -> Option<
                         };
                         s.remove("startup-recording");
                         s.insert("auto-record".into(), mode.into());
+                        let format = if slot[31] & 0x80 != 0 { "processed" } else { "original" };
+                        s.insert("file-format".into(), format.into());
                     }
                 }
             }
@@ -430,7 +431,8 @@ fn decode_family(previous: &DeviceStatus, f: &[u8], variant: Variant) -> Option<
 /// The DJI Mic Mini 2S receiver: same interface and protocol as the Mic 3,
 /// with Safety Track and the Mini 2S recording modes, and without the
 /// Mic 3's lossless, environment and receiver/monitoring gain controls.
-/// It has no dual-file recording either (checked on a real Mini 2S).
+/// Its transmitters record one file, original or processed (File Format);
+/// unlike what this setting was once called, never both at once.
 /// Settings follow usokawa/dji-mic-mo and kroqdotdev/lavboard; not tested
 /// on hardware by this project.
 pub struct MicMini2S;
@@ -441,6 +443,13 @@ static AUTO_RECORD_OPTS: [SettingOption; 3] = [
     SettingOption { value: "off", label: "Off", wire: 0x00 },
     SettingOption { value: "startup", label: "On power-on", wire: 0x01 },
     SettingOption { value: "receiver", label: "With receiver", wire: 0x02 },
+];
+/// Which file internal recording writes: the raw audio (`_orig`) or the
+/// one with voice tone, low cut, noise cancelling and adaptive gain
+/// applied (`_edit`, "Edited File" in DJI Mimo). One or the other.
+static FILE_FORMAT_OPTS: [SettingOption; 2] = [
+    SettingOption { value: "original", label: "Original", wire: 0x00 },
+    SettingOption { value: "processed", label: "Processed", wire: 0x02 },
 ];
 
 fn mini2s_settings() -> &'static [Setting] {
@@ -461,6 +470,7 @@ fn mini2s_settings() -> &'static [Setting] {
                 "rec-stop" => {
                     out.push(s.clone());
                     out.push(setting("auto-record", "Auto Recording", G_REC, SettingKind::Enum, 0x003e, TARGET_TX, &AUTO_RECORD_OPTS, None));
+                    out.push(setting("file-format", "File Format", G_REC, SettingKind::Enum, 0x003d, TARGET_TX, &FILE_FORMAT_OPTS, None));
                 }
                 _ => out.push(s.clone()),
             }
@@ -627,7 +637,7 @@ mod tests {
     #[test]
     fn mini_2s_settings_and_recording_modes() {
         let ids: Vec<_> = MicMini2S.settings().iter().map(|s| s.id).collect();
-        for id in ["safety-track", "auto-record", "stereo", "tx-gain", "mute", "record"] {
+        for id in ["safety-track", "auto-record", "file-format", "stereo", "tx-gain", "mute", "record"] {
             assert!(ids.contains(&id), "{id}");
         }
         for id in ["lossless", "rx-gain", "monitor-gain", "startup-recording", "dual-file"] {
@@ -635,13 +645,21 @@ mod tests {
         }
         let pkt = MicMini2S.build_command(1, packet::Dialect::V2, "auto-record", "receiver", None).unwrap();
         assert_eq!(&pkt[16..20], &[0x3e, 0x00, 0x01, 0x02]);
+        let pkt = MicMini2S.build_command(1, packet::Dialect::V2, "file-format", "processed", None).unwrap();
+        assert_eq!(&pkt[16..20], &[0x3d, 0x00, 0x01, 0x02]);
+        let pkt = MicMini2S.build_command(1, packet::Dialect::V2, "file-format", "original", None).unwrap();
+        assert_eq!(&pkt[16..20], &[0x3d, 0x00, 0x01, 0x00]);
 
         let mut f = STATUS_1TX;
-        f[52 + 31] = 0xa0; // with receiver, plus the bit other firmware uses for dual-file
+        f[52 + 31] = 0xa0; // with receiver, processed file
         let st = MicMini2S.decode(&DeviceStatus::disconnected(MINI2S_ID), &f).unwrap();
         assert_eq!(st.model_id, MINI2S_ID);
         assert_eq!(st.settings["auto-record"], "receiver");
+        assert_eq!(st.settings["file-format"], "processed");
         assert!(!st.settings.contains_key("dual-file"));
+        f[52 + 31] = 0x20;
+        let st = MicMini2S.decode(&DeviceStatus::disconnected(MINI2S_ID), &f).unwrap();
+        assert_eq!(st.settings["file-format"], "original");
         assert!(st.settings.contains_key("safety-track"));
         assert!(!st.settings.contains_key("lossless"));
         assert!(!st.settings.contains_key("startup-recording"));
