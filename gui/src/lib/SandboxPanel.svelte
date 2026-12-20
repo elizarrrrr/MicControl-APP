@@ -289,9 +289,8 @@
   <header>
     <div class="title">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M3.5 19.5h17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-        <path d="M5.5 19.5c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-        <path d="M12 14V6.5m0 0l3.5 2-3.5 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M9.5 3.5h5M10.3 3.5v5.3L5.2 17.6a1.9 1.9 0 0 0 1.7 2.9h10.2a1.9 1.9 0 0 0 1.7-2.9l-5.1-8.8V3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M8 15.2c.8-1.3 1.6-1.3 2.4 0s1.6 1.3 2.4 0 1.6-1.3 2.4 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
       <h2>{$t("Recording sandbox")}</h2>
     </div>
