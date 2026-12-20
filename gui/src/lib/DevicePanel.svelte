@@ -49,7 +49,6 @@
     "low-power-recording": "Low-battery auto record",
     "rec-stop": "Record via TX button",
     "auto-record": "Auto recording",
-    "dual-file": "Dual-file recording",
   };
   const GROUP_LABELS = { "Power & Startup": "Power & startup", "Internal Recording": "Internal recording" };
   const labelOf = (s) => $t(LABELS[s.id] ?? s.label);
